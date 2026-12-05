@@ -1,0 +1,30 @@
+{
+  "title": "三步告别拖延症",
+  "voice_preset": "xiaoxiao_story",
+  "scenes": [
+    {
+      "scene": "gravity",
+      "character": "mochi",
+      "palette": "teal_night",
+      "mood": "sweat",
+      "callout": { "style": "compare", "left": "越想越慌", "right": "先做五分钟" },
+      "voiceover": "拖延从来不是因为懒，而是你把任务想得太大，直接把大脑吓宕机了！"
+    },
+    {
+      "scene": "domino",
+      "character": "boing",
+      "palette": "parchment",
+      "mood": "explain",
+      "callout": { "style": "stack", "lines": ["只做第一步", "触发惯性"] },
+      "voiceover": "把大目标砍成五分钟就能动手的小骨牌，推倒第一块，后面自然跟着走！"
+    },
+    {
+      "scene": "airflow",
+      "character": "boing",
+      "palette": "mustard_gold",
+      "mood": "joy",
+      "callout": { "style": "banner", "lines": ["进入心流", "轻松搞定"] },
+      "voiceover": "只要熬过最难的前五分钟，进入顺畅气流，整件事轻松就能搞定！"
+    }
+  ]
+}

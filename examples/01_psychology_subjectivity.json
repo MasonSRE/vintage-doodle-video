@@ -1,0 +1,54 @@
+{
+  "title": "高敏感人的内耗不是想太多，是主体性丢了",
+  "voice_preset": "yunxi_comic",
+  "scenes": [
+    {
+      "scene": "vessels",
+      "character": "boing",
+      "palette": "vintage_red",
+      "mood": "pour",
+      "callout": { "style": "stack", "lines": ["不是想太多", "是主体性丢了"] },
+      "voiceover": "高敏感人总内耗，真不是你想太多！而是你的主体性，被别人倒满了！"
+    },
+    {
+      "scene": "balance",
+      "character": "mochi",
+      "palette": "mustard_gold",
+      "mood": "sweat",
+      "callout": { "style": "compare", "left": "别人期待", "right": "找回自己" },
+      "voiceover": "别人期待压死左盘，自己感受轻得像羽毛，一加核心砝码立马翻盘！"
+    },
+    {
+      "scene": "radar",
+      "character": "professor",
+      "palette": "parchment",
+      "mood": "focus",
+      "callout": { "style": "stack", "lines": ["关掉杂音", "只盯核心"] },
+      "voiceover": "把扫向外面的心理雷达调回来，只锁定核心一件事，杂音瞬间清零！"
+    },
+    {
+      "scene": "gears",
+      "character": "spark",
+      "palette": "teal_night",
+      "mood": "sweat",
+      "callout": { "style": "compare", "left": "思绪卡死", "right": "齿轮咬合" },
+      "voiceover": "拔掉卡死脑子的内耗线团，整套思维齿轮立马咬合提速！"
+    },
+    {
+      "scene": "museum",
+      "character": "mochi",
+      "palette": "vintage_red",
+      "mood": "sweep",
+      "callout": { "style": "plaque", "lines": ["清理消耗", "留白给己"] },
+      "voiceover": "那些消耗你的烂事，直接一扫帚扫出你的精神博物馆！"
+    },
+    {
+      "scene": "airflow",
+      "character": "boing",
+      "palette": "mustard_gold",
+      "mood": "joy",
+      "callout": { "style": "banner", "lines": ["顺势起飞", "停止内耗"] },
+      "voiceover": "顺着自己的节奏走，气流托稳机翼，人自然就轻松起飞！"
+    }
+  ]
+}

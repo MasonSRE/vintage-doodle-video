@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vintage Doodle Video Stage</title>
+    <script src="./assets/vendor/p5.min.js"></script>
+    <script src="./assets/engine/doodle_core.js"></script>
+    <script src="./assets/engine/doodle_scenes.js"></script>
+    <script src="./storyboard.js"></script>
+    <style>
+      @font-face {
+        font-family: "ZCOOLKuaiLe";
+        src: url("./assets/fonts/ZCOOLKuaiLe.ttf") format("truetype");
+        font-weight: 400;
+        font-style: normal;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%; height: 100%; overflow: hidden;
+        background: #A33640;
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "ZCOOLKuaiLe", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #viewport {
+        position: relative; overflow: hidden;
+        width: 1920px; height: 1080px;
+      }
+      /* Vertical 9:16 poster framing wrapper (only active in portrait mode) */
+      #portrait-bg {
+        display: none; position: absolute; inset: 0; z-index: 0;
+      }
+      #portrait-header {
+        display: none; position: absolute; top: 96px; left: 56px; right: 56px; z-index: 20;
+        text-align: center;
+        font-family: "ZCOOLKuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 74px; line-height: 1.18; letter-spacing: 3px;
+        color: #FFF07C;
+        -webkit-text-stroke: 14px #151110; paint-order: stroke fill;
+        filter: drop-shadow(0 8px 0 #151110);
+      }
+      #stage-shell {
+        position: relative; width: 1920px; height: 1080px; overflow: hidden;
+        transform-origin: top left; z-index: 2;
+      }
+      #stage-cam {
+        position: absolute; inset: 0; width: 1920px; height: 1080px;
+        transform-origin: center center; will-change: transform;
+      }
+      #p5-stage { position: absolute; inset: 0; width: 1920px; height: 1080px; z-index: 1; }
+      #p5-stage canvas { display: block; width: 1920px !important; height: 1080px !important; }
+      #frame-vignette {
+        position: absolute; inset: 0; pointer-events: none; z-index: 10;
+        box-shadow: inset 0 0 0 10px rgba(21, 17, 16, 0.22);
+      }
+      #scene-badge {
+        position: absolute; top: 32px; right: 44px; z-index: 25;
+        padding: 7px 22px; border-radius: 999px;
+        background: #EFE8CE; color: #151110;
+        border: 5px solid #151110;
+        box-shadow: 5px 6px 0 rgba(21, 17, 16, 0.45);
+        font-family: "ZCOOLKuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 30px; letter-spacing: 2px;
+      }
+      #callout-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+      .callout-box { position: absolute; transform-origin: center center; will-change: transform, opacity; }
+      .callout-stack { display: flex; flex-direction: column; gap: 10px; }
+      .callout-line {
+        font-family: "ZCOOLKuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 92px; line-height: 1.08; letter-spacing: 3px;
+        color: #FFF07C;
+        -webkit-text-stroke: 17px #151110; paint-order: stroke fill;
+        filter: drop-shadow(0 9px 0 #151110); white-space: nowrap;
+      }
+      .callout-line.second { color: #FFFFFF; font-size: 84px; }
+      .plaque-line {
+        font-family: "ZCOOLKuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 94px; line-height: 1.18; letter-spacing: 5px;
+        color: #9E262E; -webkit-text-stroke: 6px #151110; paint-order: stroke fill;
+        filter: drop-shadow(0 5px 0 rgba(21, 17, 16, 0.26)); white-space: nowrap;
+      }
+      .plaque-line.second { color: #1A5C6B; font-size: 82px; }
+      .callout-compare { display: flex; align-items: center; justify-content: center; gap: 32px; }
+      .cmp-pill {
+        font-family: "ZCOOLKuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 78px; line-height: 1.08; letter-spacing: 2px;
+        -webkit-text-stroke: 15px #151110; paint-order: stroke fill;
+        filter: drop-shadow(0 8px 0 #151110); white-space: nowrap;
+      }
+      .cmp-left { color: #FFB3A7; }
+      .cmp-right { color: #FFF07C; }
+      .cmp-arrow { width: 118px; height: 64px; filter: drop-shadow(0 6px 0 #151110); flex-shrink: 0; }
+      #caption-wrap {
+        position: absolute; left: 80px; right: 80px; bottom: 44px;
+        display: flex; justify-content: center; align-items: center;
+        z-index: 40; pointer-events: none;
+      }
+      #caption-text {
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+        font-weight: 900;
+        font-size: 52px; line-height: 1.24; letter-spacing: 1.5px;
+        color: #FFFFFF; text-align: center;
+        -webkit-text-stroke: 11px #151110; paint-order: stroke fill;
+        filter: drop-shadow(0 5px 0 rgba(21, 17, 16, 0.85));
+        padding: 4px 16px; transform-origin: center center;
+      }
+      #cut-flash {
+        position: absolute; inset: 0; z-index: 50; pointer-events: none;
+        background: #151110; opacity: 0;
+      }
+
+      /* 9:16 Vertical Poster Mode (1080x1920) — centered inside Douyin/XHS safe zones */
+      body.portrait #viewport { width: 1080px; height: 1920px; }
+      body.portrait #portrait-bg { display: block; }
+      body.portrait #portrait-header { display: block; top: 240px; }
+      body.portrait #stage-shell {
+        position: absolute; left: 24px; top: 470px;
+        transform: scale(0.5375); /* 1920 * 0.5375 = 1032px wide, 580.5px tall */
+        border-radius: 38px;
+        border: 14px solid #151110;
+        box-shadow: 0 24px 0 rgba(21, 17, 16, 0.42);
+      }
+      body.portrait #caption-wrap {
+        left: 52px; right: 52px; bottom: 540px;
+      }
+      body.portrait #caption-text {
+        font-size: 54px; -webkit-text-stroke: 12px #151110;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="viewport">
+      <div id="portrait-bg"></div>
+      <div id="portrait-header"></div>
+      <div id="stage-shell">
+        <div id="stage-cam">
+          <div id="p5-stage"></div>
+        </div>
+        <div id="frame-vignette"></div>
+        <div id="scene-badge">01 / 06</div>
+        <div id="callout-layer"></div>
+        <div id="cut-flash"></div>
+      </div>
+      <div id="caption-wrap"><div id="caption-text"></div></div>
+    </div>
+
+    <script>
+      (function () {
+        const SB = window.STORYBOARD;
+        const TOTAL_DUR = SB.duration;
+        const FPS = SB.fps || 24;
+        const IS_PORTRAIT = SB.height > SB.width;
+        const STAGE_W = 1920;
+        const STAGE_H = 1080;
+
+        if (IS_PORTRAIT) {
+          document.body.classList.add("portrait");
+          const hdr = document.getElementById("portrait-header");
+          hdr.textContent = SB.title || "";
+        }
+
+        const stageCamEl = document.getElementById("stage-cam");
+        const badgeEl = document.getElementById("scene-badge");
+        const calloutLayer = document.getElementById("callout-layer");
+        const captionEl = document.getElementById("caption-text");
+        const cutFlashEl = document.getElementById("cut-flash");
+        const portraitBgEl = document.getElementById("portrait-bg");
+
+        function escapeHtml(s) {
+          return String(s || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+        }
+
+        // Dynamic font scale so long lines written by weak LLMs NEVER overflow!
+        function stackFontSize(text, basePx) {
+          const len = String(text || "").length;
+          if (len <= 6) return basePx;
+          return Math.max(54, Math.round(basePx * (6.2 / len)));
+        }
+
+        const calloutNodes = SB.scenes.map((sc) => {
+          const box = document.createElement("div");
+          box.className = "callout-box";
+          const co = sc.callout || {};
+          if (co.style === "compare") {
+            const maxL = Math.max((co.left || "").length, (co.right || "").length);
+            const fsz = maxL <= 5 ? 78 : Math.max(54, Math.round(78 * (5.2 / maxL)));
+            box.style.left = "0px";
+            box.style.right = "0px";
+            box.style.top = "44px";
+            box.innerHTML = `
+              <div class="callout-compare">
+                <span class="cmp-pill cmp-left" style="font-size:${fsz}px">${escapeHtml(co.left)}</span>
+                <svg class="cmp-arrow" viewBox="0 0 120 64" fill="none">
+                  <path d="M8 32 H84 M66 12 L104 32 L66 52" stroke="#151110" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M8 32 H84 M66 12 L104 32 L66 52" stroke="#FFF07C" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="cmp-pill cmp-right" style="font-size:${fsz}px">${escapeHtml(co.right)}</span>
+              </div>
+            `;
+          } else if (co.style === "banner") {
+            const lines = co.lines || [];
+            const totLen = (lines[0] || "").length + (lines[1] || "").length;
+            const fsz = totLen <= 9 ? 88 : Math.max(56, Math.round(88 * (9.2 / totLen)));
+            box.style.left = "0px";
+            box.style.right = "0px";
+            box.style.top = "48px";
+            box.style.textAlign = "center";
+            box.innerHTML = `<div class="callout-compare" style="gap:24px;">
+              <span class="callout-line" style="font-size:${fsz}px">${escapeHtml(lines[0])}</span>
+              ${lines[1] ? `<span class="callout-line" style="color:#151110;-webkit-text-stroke:0;filter:none;font-size:${Math.round(fsz*0.7)}px;">·</span>
+              <span class="callout-line second" style="font-size:${Math.round(fsz*0.92)}px">${escapeHtml(lines[1])}</span>` : ""}
+            </div>`;
+          } else if (co.style === "plaque") {
+            const lines = co.lines || [];
+            box.style.left = "760px";
+            box.style.top = "218px";
+            box.style.width = "820px";
+            box.style.textAlign = "center";
+            box.innerHTML = `<div class="callout-stack" style="gap:18px;align-items:center;">${lines
+              .map((ln, i) => `<div class="plaque-line ${i > 0 ? "second" : ""}" style="font-size:${stackFontSize(ln, i === 0 ? 94 : 82)}px">${escapeHtml(ln)}</div>`)
+              .join("")}</div>`;
+          } else {
+            if (sc.scene === "vessels") {
+              box.style.right = "108px";
+              box.style.top = "92px";
+              box.style.textAlign = "right";
+            } else if (sc.scene === "radar" || sc.scene === "gears" || sc.scene === "domino") {
+              box.style.left = "82px";
+              box.style.top = "74px";
+              box.style.textAlign = "left";
+            } else {
+              box.style.left = "0px";
+              box.style.right = "0px";
+              box.style.top = "56px";
+              box.style.textAlign = "center";
+            }
+            const lines = co.lines || [];
+            box.innerHTML = `<div class="callout-stack">${lines
+              .map((ln, i) => `<div class="callout-line ${i > 0 ? "second" : ""}" style="font-size:${stackFontSize(ln, i === 0 ? 92 : 84)}px">${escapeHtml(ln)}</div>`)
+              .join("")}</div>`;
+          }
+          box.style.opacity = "0";
+          calloutLayer.appendChild(box);
+          return box;
+        });
+
+        let p5Inst = null;
+        let paperCacheMap = {};
+        let isReady = false;
+        let fontsLoaded = false;
+
+        function getRmsAt(t) {
+          const arr = SB.audioRms || [];
+          if (!arr.length) return 0.35;
+          const idx = Math.max(0, Math.min(arr.length - 1, Math.round(t * FPS)));
+          return arr[idx];
+        }
+
+        function renderAtTime(rawT) {
+          const t = Math.max(0, Math.min(TOTAL_DUR, rawT));
+          if (!isReady || !p5Inst) return;
+
+          let scIdx = SB.scenes.length - 1;
+          for (let i = 0; i < SB.scenes.length; i++) {
+            if (t < SB.scenes[i].end) { scIdx = i; break; }
+          }
+          const sc = SB.scenes[scIdx];
+          const localT = Math.max(0, t - sc.start);
+          const scDur = Math.max(0.4, sc.end - sc.start);
+          const amp = getRmsAt(t);
+
+          if (IS_PORTRAIT) {
+            const pal = DoodleCore.PALETTES[sc.palette] || DoodleCore.PALETTES.vintage_red;
+            portraitBgEl.style.background = `radial-gradient(circle at 50% 42%, ${pal.bg} 0%, ${pal.bgDark} 100%)`;
+          }
+
+          DoodleScenes.renderScene(
+            p5Inst, STAGE_W, STAGE_H,
+            { scene: sc.scene, character: sc.character, palette: sc.palette, mood: sc.mood, mode: sc.mode, talkAmp: amp },
+            localT, scDur, paperCacheMap
+          );
+
+          if (sc.scene !== "vessels") {
+            const punchP = Math.max(0, Math.min(1, localT / 0.20));
+            const camScale = 1.052 - 0.052 * DoodleCore.easeOutCubic(punchP);
+            stageCamEl.style.transform = `scale(${camScale.toFixed(4)})`;
+          } else {
+            stageCamEl.style.transform = "scale(1)";
+          }
+
+          const totalStr = String(SB.scenes.length).padStart(2, "0");
+          const curStr = String(scIdx + 1).padStart(2, "0");
+          badgeEl.textContent = `${curStr} / ${totalStr}`;
+          if (sc.scene === "vessels") {
+            badgeEl.style.left = "44px";
+            badgeEl.style.right = "auto";
+          } else {
+            badgeEl.style.left = "auto";
+            badgeEl.style.right = "44px";
+          }
+
+          for (let i = 0; i < calloutNodes.length; i++) {
+            const node = calloutNodes[i];
+            if (i !== scIdx) { node.style.opacity = "0"; continue; }
+            const enterP = Math.max(0, Math.min(1, (localT - 0.05) / 0.17));
+            const exitP = Math.max(0, Math.min(1, (scDur - localT) / 0.10));
+            const scPop = 0.68 + 0.32 * DoodleCore.easeOutBack(enterP);
+            const isFlat = sc.callout && (sc.callout.style === "compare" || sc.callout.style === "banner" || sc.callout.style === "plaque");
+            const tilt = isFlat ? 0 : scIdx % 2 === 0 ? -1.8 : 1.5;
+            const bob = isFlat && sc.callout.style === "plaque" ? 0 : Math.sin(localT * 4.2) * 3.5;
+            node.style.opacity = String(Math.min(1, enterP * 2.0) * exitP);
+            node.style.transform = `translateY(${bob.toFixed(1)}px) scale(${scPop.toFixed(4)}) rotate(${tilt}deg)`;
+          }
+
+          let activeCap = null;
+          for (const c of sc.captions || []) {
+            if (t >= c.start - 0.02 && t <= c.end + 0.08) { activeCap = c; break; }
+          }
+          if (activeCap) {
+            captionEl.textContent = activeCap.text;
+            const capAge = Math.max(0, t - activeCap.start);
+            const capPop = 0.90 + 0.10 * DoodleCore.easeOutBack(Math.min(1, capAge / 0.09));
+            captionEl.style.opacity = "1";
+            captionEl.style.transform = `scale(${capPop.toFixed(4)})`;
+          } else {
+            captionEl.textContent = "";
+            captionEl.style.opacity = "0";
+          }
+
+          let flashOpacity = 0;
+          if (scIdx > 0 && localT < 0.07) flashOpacity = (1 - localT / 0.07) * 0.34;
+          else if (scIdx < SB.scenes.length - 1 && scDur - localT < 0.05) flashOpacity = (1 - (scDur - localT) / 0.05) * 0.26;
+          cutFlashEl.style.opacity = flashOpacity.toFixed(3);
+        }
+
+        function checkReady() {
+          if (isReady && fontsLoaded) {
+            renderAtTime(0);
+            window.__doodleReady = true;
+          }
+        }
+
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => { fontsLoaded = true; checkReady(); });
+        } else {
+          fontsLoaded = true;
+        }
+
+        new p5((p) => {
+          p.setup = () => {
+            const c = p.createCanvas(STAGE_W, STAGE_H);
+            c.parent("p5-stage");
+            p.pixelDensity(1);
+            p.noLoop();
+            const usedPals = new Set(SB.scenes.map((s) => s.palette || "vintage_red"));
+            for (const pk of usedPals) paperCacheMap[pk] = DoodleCore.createPaperCache(p, STAGE_W, STAGE_H, pk);
+            p5Inst = p;
+            isReady = true;
+            checkReady();
+          };
+          p.draw = () => {};
+        });
+
+        window.__renderAtTime = renderAtTime;
+      })();
+    </script>
+  </body>
+</html>
