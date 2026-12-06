@@ -3,6 +3,8 @@
 check_env.py — 1-second environment preflight for vintage-doodle-video Skill.
 Verifies Python 3.9+, edge-tts, ffmpeg/ffprobe, and Chrome/Edge/Chromium.
 """
+from __future__ import annotations
+
 import importlib.util
 import os
 import shutil

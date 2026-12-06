@@ -7,6 +7,8 @@ audio_synth.py — Zero-API-Key, Zero-Buzz Studio Audio Engine for vintage-doodl
 - Pure tonal vintage cartoon Foley SFX (wooden slide, bubble pop, vibraphone chime, sonar ping, brush swoosh)
 - Guaranteed zero-clipping headroom (max_volume <= -2 dB) & 24fps RMS mouth lip-sync envelope
 """
+from __future__ import annotations
+
 import asyncio
 import math
 import platform

@@ -7,6 +7,8 @@ Usage:
   python3 scripts/render_doodle_video.py --script examples/01_psychology_subjectivity.json --output out.mp4
   python3 scripts/render_doodle_video.py --from-text my_article.md --output out.mp4 --voice yunxi_comic --ratio 16:9
 """
+from __future__ import annotations
+
 import argparse
 import base64
 import concurrent.futures
@@ -549,6 +551,10 @@ def _start_quiet_http_server(root_dir: Path) -> tuple[http.server.ThreadingHTTPS
     return srv, port
 
 
+# Dedicated localhost HTTP opener that ALWAYS bypasses system/env proxies (Clash/Surge/VPN safe!)
+_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _render_worker_chunk(
     cdp_port: int,
     stage_url: str,
@@ -561,10 +567,10 @@ def _render_worker_chunk(
     # Open a dedicated headless tab for this worker
     req = urllib.request.Request(f"http://127.0.0.1:{cdp_port}/json/new?{stage_url}", method="PUT")
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with _LOCAL_OPENER.open(req, timeout=15) as r:
             tab = json.loads(r.read().decode("utf-8"))
     except Exception:
-        with urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/new?{stage_url}", timeout=15) as r:
+        with _LOCAL_OPENER.open(f"http://127.0.0.1:{cdp_port}/json/new?{stage_url}", timeout=15) as r:
             tab = json.loads(r.read().decode("utf-8"))
 
     ws_url = tab["webSocketDebuggerUrl"]
@@ -595,7 +601,7 @@ def _render_worker_chunk(
     finally:
         cdp.close()
         try:
-            urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/close/{target_id}", timeout=5)
+            _LOCAL_OPENER.open(f"http://127.0.0.1:{cdp_port}/json/close/{target_id}", timeout=5)
         except Exception:
             pass
 
@@ -614,6 +620,7 @@ def render_via_cdp(work_dir: Path, audio_wav: Path, output_mp4: Path, storyboard
     profile_dir.mkdir(parents=True, exist_ok=True)
     frame_dir = work_dir / "_frames"
     frame_dir.mkdir(parents=True, exist_ok=True)
+    chrome_log = work_dir / "_chrome.log"
 
     stage_url = f"http://127.0.0.1:{http_port}/stage.html"
     chrome_cmd = [
@@ -623,25 +630,37 @@ def render_via_cdp(work_dir: Path, audio_wav: Path, output_mp4: Path, storyboard
         "--no-first-run",
         "--no-default-browser-check",
         "--hide-scrollbars",
+        "--no-proxy-server",
         "--disable-background-timer-throttling",
         "--disable-renderer-backgrounding",
         f"--window-size={width},{height}",
+        "--remote-debugging-address=127.0.0.1",
         f"--remote-debugging-port={cdp_port}",
         f"--user-data-dir={profile_dir}",
         "about:blank",
     ]
-    proc = subprocess.Popen(chrome_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    chrome_env = dict(os.environ)
+    chrome_env.setdefault("USER", Path.home().name)
+    chrome_env.setdefault("TMPDIR", tempfile.gettempdir())
+    log_fh = open(chrome_log, "wb")
+    proc = subprocess.Popen(chrome_cmd, stdout=subprocess.DEVNULL, stderr=log_fh, env=chrome_env)
     try:
         # Wait for CDP HTTP endpoint
-        for _ in range(80):
+        for _ in range(100):
+            if proc.poll() is not None:
+                log_fh.close()
+                err_txt = chrome_log.read_text(encoding="utf-8", errors="replace")[-600:]
+                raise RuntimeError(f"Headless Chrome exited early (code {proc.returncode}): {err_txt}")
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/version", timeout=1) as r:
+                with _LOCAL_OPENER.open(f"http://127.0.0.1:{cdp_port}/json/version", timeout=1) as r:
                     if r.status == 200:
                         break
             except Exception:
                 time.sleep(0.1)
         else:
-            raise RuntimeError("Headless Chrome CDP endpoint did not start.")
+            log_fh.close()
+            err_txt = chrome_log.read_text(encoding="utf-8", errors="replace")[-600:]
+            raise RuntimeError(f"Headless Chrome CDP endpoint did not start: {err_txt}")
 
         actual_workers = max(1, min(workers, total_frames))
         buckets = [[] for _ in range(actual_workers)]
@@ -677,6 +696,10 @@ def render_via_cdp(work_dir: Path, audio_wav: Path, output_mp4: Path, storyboard
             proc.wait(timeout=4)
         except Exception:
             proc.kill()
+        try:
+            log_fh.close()
+        except Exception:
+            pass
         srv.shutdown()
 
 
