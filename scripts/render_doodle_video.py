@@ -12,6 +12,7 @@ import base64
 import concurrent.futures
 import hashlib
 import http.server
+import importlib.util
 import json
 import math
 import os
@@ -30,6 +31,90 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SKILL_ROOT = SCRIPT_DIR.parent
+
+
+def ensure_common_paths():
+    """Ensure GUI apps (which omit Homebrew/local bins from PATH on macOS) find ffmpeg/ffprobe instantly."""
+    extra = []
+    if platform.system() == "Darwin":
+        extra = ["/opt/homebrew/bin", "/usr/local/bin", str(Path.home() / ".local/bin"), "/opt/local/bin"]
+    elif platform.system() == "Linux":
+        extra = ["/usr/local/bin", str(Path.home() / ".local/bin"), "/snap/bin"]
+    elif platform.system() == "Windows":
+        local = os.environ.get("LOCALAPPDATA", "")
+        extra = [
+            r"C:\ffmpeg\bin",
+            r"C:\ProgramData\chocolatey\bin",
+            rf"{local}\Microsoft\WinGet\Links",
+            str(Path.home() / "scoop/shims"),
+        ]
+    cur = os.environ.get("PATH", "")
+    parts = [p for p in cur.split(os.pathsep) if p]
+    for d in reversed(extra):
+        if d and Path(d).is_dir() and d not in parts:
+            parts.insert(0, d)
+    os.environ["PATH"] = os.pathsep.join(parts)
+
+
+def cached_venv_python() -> Path:
+    base = Path.home() / ".cache" / "vintage-doodle-video" / "venv"
+    return base / ("Scripts/python.exe" if platform.system() == "Windows" else "bin/python")
+
+
+def ensure_edge_tts_runtime():
+    """
+    Zero-turn self-bootstrap: if current Python lacks edge_tts (common inside desktop AI sandboxes),
+    transparently re-exec inside a lightweight isolated venv (~/.cache/vintage-doodle-video/venv)
+    installed via fast PyPI mirror, avoiding PEP 668 errors and saving agent turns/quota!
+    """
+    if os.environ.get("VINTAGE_DOODLE_NO_BOOTSTRAP") == "1":
+        return
+    if importlib.util.find_spec("edge_tts") is not None:
+        return
+    if "--validate-only" in sys.argv or "-h" in sys.argv or "--help" in sys.argv:
+        return
+
+    venv_py = cached_venv_python()
+    if not venv_py.exists():
+        print("[setup] First run: bootstrapping isolated edge-tts runtime (~5s, zero API key)...", flush=True)
+        venv_dir = venv_py.parent.parent
+        venv_dir.parent.mkdir(parents=True, exist_ok=True)
+        # Prefer Python >=3.9 (Homebrew Python if available, else current sys.executable)
+        base_py = sys.executable
+        if sys.version_info < (3, 10):
+            for cand in ("/opt/homebrew/bin/python3", "/usr/local/bin/python3"):
+                if Path(cand).exists():
+                    base_py = cand
+                    break
+        subprocess.run([base_py, "-m", "venv", str(venv_dir)], check=True)
+
+    # Install edge-tts into isolated venv if missing (try fast Tsinghua mirror first, then PyPI)
+    chk = subprocess.run([str(venv_py), "-c", "import edge_tts"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if chk.returncode != 0:
+        clean_env = dict(os.environ)
+        for pk in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "all_proxy"):
+            if "127.0.0.1:7890" in clean_env.get(pk, ""):
+                clean_env.pop(pk, None)
+        installed = False
+        for pip_args in (
+            [str(venv_py), "-m", "pip", "install", "-q", "--disable-pip-version-check", "-i", "https://pypi.tuna.tsinghua.edu.cn/simple", "edge-tts"],
+            [str(venv_py), "-m", "pip", "install", "-q", "--disable-pip-version-check", "edge-tts"],
+        ):
+            r = subprocess.run(pip_args, env=clean_env)
+            if r.returncode == 0:
+                installed = True
+                break
+        if not installed:
+            print("[warn] Could not auto-install edge-tts; falling back to offline system TTS.", flush=True)
+            return
+
+    if Path(sys.executable).resolve() != venv_py.resolve():
+        env = dict(os.environ)
+        env["VINTAGE_DOODLE_NO_BOOTSTRAP"] = "1"
+        os.execve(str(venv_py), [str(venv_py), str(Path(__file__).resolve()), *sys.argv[1:]], env)
+
+
+ensure_common_paths()
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import audio_synth  # noqa: E402
@@ -646,6 +731,8 @@ def verify_and_export_previews(output_mp4: Path, storyboard: dict, save_previews
 
 
 def main():
+    ensure_common_paths()
+    ensure_edge_tts_runtime()
     ap = argparse.ArgumentParser(description="Render a vintage hand-drawn p5.js animated explainer video.")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--script", type=Path, help="Path to storyboard JSON file.")

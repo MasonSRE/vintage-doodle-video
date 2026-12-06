@@ -7,15 +7,11 @@ description: 将任意文章、口播稿、会议纪要或主题一句话，一�
 
 本技能把所有 `p5.js` 角色骨骼、物理动效、字幕排版和配音混音都封死在本地脚本中。**你绝对不需要手写任何 HTML / CSS / JavaScript 代码**，只需把用户给的内容拆成一份极简分镜 JSON，然后运行一条 Python 命令即可出片。
 
-## 严格 3 步执行流程
+## 极简 2 步直出流程（省额度、不折腾环境！）
 
-### 第 1 步：检查环境（首次运行时执行一次）
-```bash
-python3 scripts/check_env.py
-```
-如果提示缺少 `edge-tts`，先安装：`pip install edge-tts`（纯 Python 200KB，免任何 API Key）。
+> **重要**：**不要**浪费轮次手动建虚拟环境、手动 `pip install` 或手动找 `ffmpeg`！`scripts/render_doodle_video.py` 启动时会自动补齐 `/opt/homebrew/bin` 等常用路径并自动引导隔离 `edge-tts` 运行环境。直接做下面 2 步即可：
 
-### 第 2 步：把用户内容写成 1 份极简分镜 JSON（保存为 `storyboard.json`）
+### 第 1 步：把用户内容写成 1 份极简分镜 JSON（保存为 `storyboard.json`）
 
 每条视频拆成 **4–6 幕**，**每幕口播控制在 20–40 个中文字**（约 3–4.5 秒，节奏紧凑不拖沓）。
 
@@ -77,7 +73,7 @@ python3 scripts/check_env.py
   - `xiaoyi_anime`（晓伊 · 灵动卡通女声）
   - `yunjian_passion`（云健 · 高燃剧情男声）
 
-### 第 3 步：一键渲染并交付成品
+### 第 2 步：一条命令直出成片（自动处理依赖、配音、渲染与验收截图）
 
 ```bash
 python3 scripts/render_doodle_video.py \
